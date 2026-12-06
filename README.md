@@ -58,6 +58,17 @@ mvn clean package
 java -jar target/ar-library-explorer-1.0.0-SNAPSHOT.jar
 ```
 
+### Option C: Build & Run with Docker (X11 / WSLg Display)
+```powershell
+docker build -t ar-library-explorer .
+
+# Windows 11 with Docker Desktop (WSLg) or Linux X11:
+docker run --rm -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix -v arlibrary-data:/root/.arlibrary3d ar-library-explorer
+
+# Windows with an X Server (e.g., VcXsrv running on port 0):
+docker run --rm -e DISPLAY=host.docker.internal:0.0 -v arlibrary-data:/root/.arlibrary3d ar-library-explorer
+```
+
 *(If you publish `target/ar-library-explorer-1.0.0-SNAPSHOT.jar` under [GitHub Releases](https://github.com/Yudish2008/AR-Library-Explorer-/releases), visitors can download and launch it directly with `java -jar` on Java 21+.)*
 
 ---
