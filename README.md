@@ -65,8 +65,8 @@ docker build -t ar-library-explorer .
 # Windows 11 with Docker Desktop (WSLg) or Linux X11:
 docker run --rm -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix -v arlibrary-data:/root/.arlibrary3d ar-library-explorer
 
-# Windows with an X Server (e.g., VcXsrv running on port 0):
-docker run --rm -e DISPLAY=host.docker.internal:0.0 -v arlibrary-data:/root/.arlibrary3d ar-library-explorer
+# Headless 3D smoke verification inside Xvfb:
+docker run --rm --entrypoint xvfb-run ar-library-explorer -a -s "-screen 0 1280x800x24" java "-Dprism.order=es2,sw" "-Dprism.forceGPU=true" -jar /app/ar-library-explorer.jar --smoke-test
 ```
 
 *(If you publish `target/ar-library-explorer-1.0.0-SNAPSHOT.jar` under [GitHub Releases](https://github.com/Yudish2008/AR-Library-Explorer-/releases), visitors can download and launch it directly with `java -jar` on Java 21+.)*

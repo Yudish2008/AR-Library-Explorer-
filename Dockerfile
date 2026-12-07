@@ -29,4 +29,4 @@ COPY --from=build /workspace/target/ar-library-explorer-1.0.0-SNAPSHOT.jar /app/
 
 VOLUME ["/root/.arlibrary3d"]
 
-ENTRYPOINT ["java", "-Dprism.order=es2,sw", "-jar", "/app/ar-library-explorer.jar"]
+ENTRYPOINT ["java", "-Dprism.order=es2,sw", "-Dprism.forceGPU=true", "-jar", "/app/ar-library-explorer.jar"]
