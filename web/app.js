@@ -1509,7 +1509,8 @@ class LibraryWebApp {
             this.openBookModel = new Book3DModel(this.tableBook);
             const sign = this.activeChair ? this.activeChair.outwardSign : -1;
             this.openBookModel.group.position.set(sign * 44, 0, 0);
-            this.openBookModel.group.rotation.y = sign < 0 ? Math.PI / 2 : -Math.PI / 2;
+            // Book-local +Z is the reader's side (page tops point to -Z); rotate so it faces the seated reader.
+            this.openBookModel.group.rotation.y = sign < 0 ? -Math.PI / 2 : Math.PI / 2;
             this.activeStation.bookAnchor.clear();
             this.activeStation.bookAnchor.add(this.openBookModel.group);
 
