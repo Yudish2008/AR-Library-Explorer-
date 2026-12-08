@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AR Library Explorer &amp; Reading Companion — 3D Web</title>
+    <link rel="stylesheet" href="web/style.css" />
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+            }
+        }
+    </script>
+</head>
+<body>
+    <canvas id="scene-canvas"></canvas>
+
+    <!-- Top-Left HUD -->
+    <div id="hud-panel" class="glass-card">
+        <div class="hud-title">AR Library Explorer &amp; Reading Companion</div>
+        <div id="hud-status" class="hud-status">Loading 3D Library...</div>
+        <div id="hud-telemetry" class="hud-telemetry">Initializing...</div>
+        <div class="hud-controls">
+            WASD Move &bull; Drag Orbit &bull; Click/E Select or Sit &bull; SPACE Pick/Open &bull; Drag Page Corner Swipe &bull; V Cam &bull; L Day/Night &bull; ESC Menu
+        </div>
+    </div>
+
+    <!-- Top-Right Book Info Card -->
+    <div id="book-info-panel" class="glass-card hidden">
+        <div class="book-info-header">
+            <div id="book-swatch" class="book-swatch"></div>
+            <div>
+                <div id="book-category" class="book-category">CATEGORY</div>
+                <div id="book-title" class="book-title">Book Title</div>
+                <div id="book-author" class="book-author">By Author</div>
+            </div>
+        </div>
+        <div id="book-meta" class="book-meta"></div>
+        <div id="book-desc" class="book-desc"></div>
+        <div id="book-hint" class="book-hint"></div>
+        <div class="book-actions">
+            <button id="btn-pickup" class="btn btn-gold">Pick Up (SPACE)</button>
+            <button id="btn-close-info" class="btn btn-muted">Close</button>
+        </div>
+    </div>
+
+    <!-- Bottom Reading Companion Dock -->
+    <div id="reading-panel" class="glass-card hidden">
+        <div class="reading-top">
+            <span id="reading-book-title" class="reading-title">Book Title</span>
+            <div class="reading-meta-group">
+                <span id="reading-spread-status" class="reading-status">Spread 0-1 / 24</span>
+                <progress id="reading-progress" value="0" max="1"></progress>
+                <span id="reading-timer" class="reading-timer">Time: 00:00</span>
+            </div>
+        </div>
+        <div class="reading-controls">
+            <button id="btn-prev-page" class="btn btn-slate">&lt; Prev</button>
+            <button id="btn-next-page" class="btn btn-slate">Next &gt;</button>
+            <select id="select-chapter" title="Jump to Chapter"></select>
+            <button id="btn-bookmark" class="btn btn-slate">Bookmark</button>
+            <select id="select-bookmark" title="Jump to Bookmark"></select>
+            <span class="spacer"></span>
+            <button id="btn-open-settings" class="btn btn-slate">Settings</button>
+            <button id="btn-stand-up" class="btn btn-danger">Stand Up (E)</button>
+        </div>
+    </div>
+
+    <!-- Settings Overlay -->
+    <div id="settings-panel" class="glass-card hidden">
+        <div class="panel-heading">Reading Settings</div>
+        <div class="settings-row">
+            <span id="lbl-font-scale">Font Scale: 100%</span>
+            <div class="settings-btn-group">
+                <button id="btn-font-down" class="btn btn-slate">A-</button>
+                <button id="btn-font-up" class="btn btn-slate">A+</button>
+            </div>
+        </div>
+        <button id="btn-toggle-theme" class="btn btn-blue full-width">Reading Mode: Day</button>
+        <div class="settings-footer">
+            <button id="btn-close-settings" class="btn btn-muted">Done</button>
+        </div>
+    </div>
+
+    <!-- Main / Pause Menu Overlay -->
+    <div id="main-menu" class="menu-backdrop">
+        <div class="glass-card menu-card">
+            <h1 id="menu-title">AR Library Explorer &amp; Reading Companion</h1>
+            <p class="menu-subtitle">Interactive 3D Library &amp; Page-Turning Reader (WebGL Edition)</p>
+            <p id="menu-resume-info" class="menu-resume-info">Select any book from the 9 bookshelves to begin reading.</p>
+            <button id="btn-enter-library" class="btn btn-green full-width">Enter Library</button>
+            <button id="btn-resume-last" class="btn btn-blue full-width" disabled>Resume Last Book</button>
+            <button id="btn-menu-settings" class="btn btn-slate full-width">Settings</button>
+            <a class="menu-repo-link" href="https://github.com/Yudish2008/AR-Library-Explorer-" target="_blank" rel="noopener">
+                View Java 21 / JavaFX 3D Source &amp; Desktop Release on GitHub &rarr;
+            </a>
+        </div>
+    </div>
+
+    <script type="module" src="web/app.js"></script>
+</body>
+</html>
