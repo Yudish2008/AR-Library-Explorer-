@@ -45,31 +45,24 @@ All application source files (`41` main classes + `12` test suites) live under `
 
 ## Download, Build & Run (Windows 11)
 
-### Option A: Run from Source with Maven
+### Option A: Download & Run the Release JAR (Windows 11, Java 21+)
+Download `ar-library-explorer-1.0.0.jar` from [GitHub Releases (`v1.0.0`)](https://github.com/Yudish2008/AR-Library-Explorer-/releases/tag/v1.0.0) and run:
+```powershell
+java -jar ar-library-explorer-1.0.0.jar
+```
+
+### Option B: Run from Source with Maven
 ```powershell
 git clone https://github.com/Yudish2008/AR-Library-Explorer-.git
 cd AR-Library-Explorer-
 mvn javafx:run
 ```
 
-### Option B: Build & Run the Packaged Windows JAR
+### Option C: Build & Package Locally
 ```powershell
 mvn clean package
 java -jar target/ar-library-explorer-1.0.0-SNAPSHOT.jar
 ```
-
-### Option C: Build & Run with Docker (X11 / WSLg Display)
-```powershell
-docker build -t ar-library-explorer .
-
-# Windows 11 with Docker Desktop (WSLg) or Linux X11:
-docker run --rm -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix -v arlibrary-data:/root/.arlibrary3d ar-library-explorer
-
-# Headless 3D smoke verification inside Xvfb:
-docker run --rm --entrypoint xvfb-run ar-library-explorer -a -s "-screen 0 1280x800x24" java "-Dprism.order=es2,sw" "-Dprism.forceGPU=true" -jar /app/ar-library-explorer.jar --smoke-test
-```
-
-*(If you publish `target/ar-library-explorer-1.0.0-SNAPSHOT.jar` under [GitHub Releases](https://github.com/Yudish2008/AR-Library-Explorer-/releases), visitors can download and launch it directly with `java -jar` on Java 21+.)*
 
 ---
 

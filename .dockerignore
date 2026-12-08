@@ -1,9 +1,0 @@
-target/
-.git/
-*.db
-*.db-wal
-*.db-shm
-.classpath
-.project
-.settings/
-*.log
