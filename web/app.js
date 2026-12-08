@@ -689,10 +689,22 @@ class Book3DModel {
 class LibraryWebApp {
     constructor() {
         this.canvas = document.getElementById("scene-canvas");
-        this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.isTouchDevice = window.matchMedia("(pointer: coarse)").matches ||
+            "ontouchstart" in window ||
+            navigator.maxTouchPoints > 0;
+        this.lowQuality = window.innerWidth <= 640 && this.isTouchDevice;
+
+        try {
+            this.renderer = new THREE.WebGLRenderer({
+                canvas: this.canvas,
+                antialias: !this.lowQuality,
+                powerPreference: "high-performance"
+            });
+        } catch {
+            this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false });
+        }
+        this.applyQualitySettings();
         this.renderer.setSize(window.innerWidth, window.innerHeight);
-        this.renderer.shadowMap.enabled = true;
 
         this.scene = new THREE.Scene();
         this.scene.background = new THREE.Color(0xaecae6);
@@ -703,6 +715,7 @@ class LibraryWebApp {
 
         this.nightMode = false;
         this.paused = true;
+        this.touchUiEnabled = this.isTouchDevice || window.innerWidth <= 820;
         this.cameraMode = "FOLLOW_TARGET";
         this.followYaw = 0;
         this.followPitch = 0.28;
@@ -740,7 +753,12 @@ class LibraryWebApp {
         this.gestureBias = 0;
 
         this.keys = new Set();
-        this.draggingOrbit = false;
+        this.joyVector = { x: 0, y: 0 };
+        this.joyPointerId = null;
+        this.activeCanvasPointers = new Map();
+        this.lastPinchDist = null;
+        this.orbitPointerId = null;
+        this.orbitStart = { x: 0, y: 0 };
         this.lastPointer = { x: 0, y: 0 };
 
         this.buildLights();
@@ -749,9 +767,16 @@ class LibraryWebApp {
         this.bindUI();
         this.bindEvents();
         this.refreshResumeMenu();
+        this.syncTouchControlsVisibility();
 
         this.lastTime = performance.now();
         this.animate();
+    }
+
+    applyQualitySettings() {
+        const cap = this.lowQuality ? 1.0 : (this.isTouchDevice ? 1.5 : 2.0);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
+        this.renderer.shadowMap.enabled = !this.lowQuality;
     }
 
     loadStore() {
@@ -1101,18 +1126,30 @@ class LibraryWebApp {
             menuTitle: document.getElementById("menu-title"),
             menuResumeInfo: document.getElementById("menu-resume-info"),
             btnEnter: document.getElementById("btn-enter-library"),
-            btnResume: document.getElementById("btn-resume-last")
+            btnResume: document.getElementById("btn-resume-last"),
+            touchControls: document.getElementById("touch-controls"),
+            joyZone: document.getElementById("joystick-zone"),
+            joyKnob: document.getElementById("joystick-knob"),
+            btnTouchInteract: document.getElementById("btn-touch-interact"),
+            btnTouchPickup: document.getElementById("btn-touch-pickup"),
+            btnHudTouch: document.getElementById("btn-hud-touch"),
+            btnHudTheme: document.getElementById("btn-hud-theme"),
+            btnHudCam: document.getElementById("btn-hud-cam"),
+            btnHudMenu: document.getElementById("btn-hud-menu"),
+            btnToggleQuality: document.getElementById("btn-toggle-quality")
         };
 
         this.el.btnEnter.onclick = () => {
             this.paused = false;
             this.el.mainMenu.classList.add("hidden");
+            this.syncTouchControlsVisibility();
         };
         this.el.btnResume.onclick = () => {
             if (this.progressStore.lastBookId) {
                 this.paused = false;
                 this.el.mainMenu.classList.add("hidden");
                 this.resumeBookById(this.progressStore.lastBookId);
+                this.syncTouchControlsVisibility();
             }
         };
         document.getElementById("btn-menu-settings").onclick = () => this.el.settingsPanel.classList.toggle("hidden");
@@ -1124,6 +1161,27 @@ class LibraryWebApp {
         this.el.btnOpenSettings.onclick = () => this.el.settingsPanel.classList.toggle("hidden");
         this.el.btnStandUp.onclick = () => this.handleInteract();
         this.el.btnCloseSettings.onclick = () => this.el.settingsPanel.classList.add("hidden");
+
+        this.el.btnTouchInteract.onclick = () => this.handleInteract();
+        this.el.btnTouchPickup.onclick = () => this.handlePickupOrPlace();
+        this.el.btnHudTouch.onclick = () => {
+            this.touchUiEnabled = !this.touchUiEnabled;
+            this.syncTouchControlsVisibility();
+        };
+        this.el.btnHudTheme.onclick = () => this.toggleDayNight();
+        this.el.btnHudCam.onclick = () => {
+            if (this.cameraMode !== "BOOK_FOCUS") {
+                this.cameraMode = this.cameraMode === "FOLLOW_TARGET" ? "FREE_EXPLORE" : "FOLLOW_TARGET";
+            }
+        };
+        this.el.btnHudMenu.onclick = () => this.togglePauseMenu();
+
+        this.el.btnToggleQuality.textContent = `Graphics: ${this.lowQuality ? "Low" : "High"}`;
+        this.el.btnToggleQuality.onclick = () => {
+            this.lowQuality = !this.lowQuality;
+            this.applyQualitySettings();
+            this.el.btnToggleQuality.textContent = `Graphics: ${this.lowQuality ? "Low" : "High"}`;
+        };
 
         this.el.btnFontDown.onclick = () => this.adjustFont(-0.08);
         this.el.btnFontUp.onclick = () => this.adjustFont(0.08);
@@ -1139,26 +1197,38 @@ class LibraryWebApp {
         };
     }
 
+    togglePauseMenu() {
+        this.paused = !this.paused;
+        this.el.menuTitle.textContent = this.paused ? "Simulation Paused" : "AR Library Explorer";
+        this.el.btnEnter.textContent = "Resume Exploration";
+        this.el.mainMenu.classList.toggle("hidden", !this.paused);
+        if (this.paused) this.refreshResumeMenu();
+        this.syncTouchControlsVisibility();
+    }
+
+    syncTouchControlsVisibility() {
+        const show = this.touchUiEnabled && !this.paused && this.cameraMode !== "BOOK_FOCUS";
+        this.el.touchControls.classList.toggle("hidden", !show);
+    }
+
     bindEvents() {
         window.addEventListener("resize", () => {
             this.camera.aspect = window.innerWidth / window.innerHeight;
             this.camera.updateProjectionMatrix();
             this.renderer.setSize(window.innerWidth, window.innerHeight);
+            this.syncTouchControlsVisibility();
         });
 
         window.addEventListener("keydown", (e) => {
             this.keys.add(e.code);
             if (e.code === "Escape") {
-                this.paused = !this.paused;
-                this.el.menuTitle.textContent = this.paused ? "Simulation Paused" : "AR Library Explorer";
-                this.el.btnEnter.textContent = "Resume Exploration";
-                this.el.mainMenu.classList.toggle("hidden", !this.paused);
-                if (this.paused) this.refreshResumeMenu();
+                this.togglePauseMenu();
             } else if (!this.paused) {
                 if (e.code === "KeyE") this.handleInteract();
                 else if (e.code === "Space") { e.preventDefault(); this.handlePickupOrPlace(); }
                 else if (e.code === "KeyV") {
                     this.cameraMode = this.cameraMode === "FOLLOW_TARGET" ? "FREE_EXPLORE" : "FOLLOW_TARGET";
+                    this.syncTouchControlsVisibility();
                 } else if (e.code === "KeyL") this.toggleDayNight();
                 else if (e.code === "KeyB" && this.cameraMode === "BOOK_FOCUS") this.toggleBookmark();
                 else if (e.code === "ArrowRight" && this.cameraMode === "BOOK_FOCUS") this.triggerTurn(true);
@@ -1167,27 +1237,93 @@ class LibraryWebApp {
         });
         window.addEventListener("keyup", (e) => this.keys.delete(e.code));
 
+        // Virtual Thumbstick (multi-touch safe)
+        const updateJoystick = (clientX, clientY) => {
+            const rect = this.el.joyZone.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const maxR = rect.width * 0.36;
+            let dx = clientX - cx;
+            let dy = clientY - cy;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxR) {
+                dx = (dx / dist) * maxR;
+                dy = (dy / dist) * maxR;
+            }
+            this.el.joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            this.joyVector.x = dx / maxR;
+            this.joyVector.y = -dy / maxR; // up = positive forward
+        };
+
+        this.el.joyZone.addEventListener("pointerdown", (e) => {
+            if (this.joyPointerId !== null) return;
+            this.joyPointerId = e.pointerId;
+            this.el.joyZone.setPointerCapture(e.pointerId);
+            updateJoystick(e.clientX, e.clientY);
+        });
+        this.el.joyZone.addEventListener("pointermove", (e) => {
+            if (e.pointerId === this.joyPointerId) updateJoystick(e.clientX, e.clientY);
+        });
+        const releaseJoy = (e) => {
+            if (e.pointerId !== this.joyPointerId) return;
+            this.joyPointerId = null;
+            this.joyVector.x = 0;
+            this.joyVector.y = 0;
+            this.el.joyKnob.style.transform = "translate(0px, 0px)";
+        };
+        this.el.joyZone.addEventListener("pointerup", releaseJoy);
+        this.el.joyZone.addEventListener("pointercancel", releaseJoy);
+
+        // Multi-touch pinch zoom + single-pointer orbit / page-swipe
         this.canvas.addEventListener("pointerdown", (e) => {
             if (this.paused) return;
+            this.activeCanvasPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+            if (this.activeCanvasPointers.size === 2) {
+                const pts = Array.from(this.activeCanvasPointers.values());
+                this.lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                this.orbitPointerId = null;
+                return;
+            }
+
             if (this.cameraMode === "BOOK_FOCUS" && this.openBookModel && this.openBookModel.openProgress >= 0.99) {
                 const rightHalf = e.clientX >= window.innerWidth * 0.5;
                 const bias = Math.max(-1, Math.min(1, (window.innerHeight * 0.5 - e.clientY) / (window.innerHeight * 0.32)));
                 if (this.startGrab(rightHalf, bias, e.clientX)) return;
             }
-            this.draggingOrbit = true;
+            this.orbitPointerId = e.pointerId;
+            this.orbitStart = { x: e.clientX, y: e.clientY };
             this.lastPointer = { x: e.clientX, y: e.clientY };
         });
 
         this.canvas.addEventListener("pointermove", (e) => {
+            if (this.activeCanvasPointers.has(e.pointerId)) {
+                this.activeCanvasPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            }
+
+            if (this.activeCanvasPointers.size === 2 && this.lastPinchDist !== null) {
+                const pts = Array.from(this.activeCanvasPointers.values());
+                const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                const delta = this.lastPinchDist - dist;
+                this.lastPinchDist = dist;
+                if (this.cameraMode === "FOLLOW_TARGET") {
+                    this.followDist = Math.max(110, Math.min(420, this.followDist + delta * 0.75));
+                } else if (this.cameraMode === "BOOK_FOCUS") {
+                    this.bookFocusDist = Math.max(30, Math.min(72, this.bookFocusDist + delta * 0.14));
+                }
+                return;
+            }
+
             if (this.gestureActive) {
-                const span = Math.max(220, window.innerWidth * 0.40);
+                const span = Math.max(180, window.innerWidth * 0.40);
                 const dx = e.clientX - this.gestureStartX;
                 const pull = this.gestureForward ? -dx / span : dx / span;
                 const bias = Math.max(-1, Math.min(1, (window.innerHeight * 0.5 - e.clientY) / (window.innerHeight * 0.35)));
                 this.openBookModel.turningPage.dragTo(pull, bias * 0.4 + this.gestureBias * 0.6);
                 return;
             }
-            if (this.draggingOrbit && !this.paused) {
+
+            if (e.pointerId === this.orbitPointerId && !this.paused) {
                 const dx = e.clientX - this.lastPointer.x;
                 const dy = e.clientY - this.lastPointer.y;
                 this.lastPointer = { x: e.clientX, y: e.clientY };
@@ -1201,20 +1337,25 @@ class LibraryWebApp {
             }
         });
 
-        this.canvas.addEventListener("pointerup", (e) => {
+        const endCanvasPointer = (e) => {
+            this.activeCanvasPointers.delete(e.pointerId);
+            if (this.activeCanvasPointers.size < 2) this.lastPinchDist = null;
+
             if (this.gestureActive) {
                 this.gestureActive = false;
                 this.openBookModel.turningPage.releaseGrab();
                 return;
             }
-            if (this.draggingOrbit) {
-                this.draggingOrbit = false;
-                if (Math.hypot(e.clientX - this.lastPointer.x, e.clientY - this.lastPointer.y) < 4 &&
+            if (e.pointerId === this.orbitPointerId) {
+                this.orbitPointerId = null;
+                if (Math.hypot(e.clientX - this.orbitStart.x, e.clientY - this.orbitStart.y) < 8 &&
                     this.cameraMode !== "BOOK_FOCUS" && !this.paused) {
                     this.pickBookAt(e.clientX, e.clientY);
                 }
             }
-        });
+        };
+        this.canvas.addEventListener("pointerup", endCanvasPointer);
+        this.canvas.addEventListener("pointercancel", endCanvasPointer);
 
         this.canvas.addEventListener("wheel", (e) => {
             if (this.cameraMode === "FOLLOW_TARGET") {
@@ -1276,6 +1417,7 @@ class LibraryWebApp {
             this.sitTimer = 0;
             this.sitStartX = this.boy.position.x;
             this.sitStartZ = this.boy.position.z;
+            this.syncTouchControlsVisibility();
             return;
         }
         if (this.sitPhase !== "NONE") return;
@@ -1389,6 +1531,7 @@ class LibraryWebApp {
         this.openBookModel.targetOpen = 1;
         this.cameraMode = "BOOK_FOCUS";
         this.el.readingPanel.classList.remove("hidden");
+        this.syncTouchControlsVisibility();
     }
 
     getBookProgress(bookId) {
@@ -1599,8 +1742,10 @@ class LibraryWebApp {
                 this.boyState = "IDLE";
             }
         } else if (this.sitPhase === "NONE" && this.cameraMode === "FOLLOW_TARGET") {
-            const fwd = (this.keys.has("KeyW") ? 1 : 0) - (this.keys.has("KeyS") ? 1 : 0);
-            const right = (this.keys.has("KeyD") ? 1 : 0) - (this.keys.has("KeyA") ? 1 : 0);
+            const keyFwd = (this.keys.has("KeyW") ? 1 : 0) - (this.keys.has("KeyS") ? 1 : 0);
+            const keyRight = (this.keys.has("KeyD") ? 1 : 0) - (this.keys.has("KeyA") ? 1 : 0);
+            const fwd = Math.abs(this.joyVector.y) > 0.12 ? this.joyVector.y : keyFwd;
+            const right = Math.abs(this.joyVector.x) > 0.12 ? this.joyVector.x : keyRight;
             let moving = false;
             if (fwd !== 0 || right !== 0) {
                 const fx = -Math.sin(this.followYaw), fz = -Math.cos(this.followYaw);
@@ -1608,16 +1753,29 @@ class LibraryWebApp {
                 let dx = fx * fwd + rx * right, dz = fz * fwd + rz * right;
                 const len = Math.hypot(dx, dz);
                 if (len > 0.001) {
+                    const mag = Math.min(1, len);
                     dx /= len; dz /= len;
                     this.boy.rotation.y = Math.atan2(dx, dz);
-                    const nx = this.boy.position.x + dx * 175 * dt;
-                    const nz = this.boy.position.z + dz * 175 * dt;
+                    const nx = this.boy.position.x + dx * 175 * mag * dt;
+                    const nz = this.boy.position.z + dz * 175 * mag * dt;
                     if (!this.isBlocked(nx, this.boy.position.z)) { this.boy.position.x = nx; moving = true; }
                     if (!this.isBlocked(this.boy.position.x, nz)) { this.boy.position.z = nz; moving = true; }
                 }
             }
             this.boyState = this.carriedBook ? "CARRYING" : (moving ? "WALKING" : "IDLE");
             if (moving) this.walkCycle += dt * 8.2;
+        }
+
+        // Update contextual touch button labels
+        if (this.touchUiEnabled) {
+            const nearTable = this.readingStations.some(s =>
+                Math.hypot(s.x - this.boy.position.x, s.z - this.boy.position.z) <= 210);
+            this.el.btnTouchInteract.textContent = this.sitPhase === "SEATED"
+                ? "Stand Up"
+                : nearTable ? "Sit at Table" : "Select Book";
+            this.el.btnTouchPickup.textContent = this.carriedBook
+                ? (nearTable ? "Place Book" : "Carrying")
+                : "Pick Up Book";
         }
 
         // Procedural pose
@@ -1632,7 +1790,7 @@ class LibraryWebApp {
             this.boyTorso.position.y = 72;
             this.boyTorso.rotation.x = 0;
             this.leftLeg.position.y = 68; this.rightLeg.position.y = 68;
-            const swing = (this.boyState === "WALKING" || this.boyState === "ENTERING" || (this.boyState === "CARRYING" && (this.keys.has("KeyW") || this.keys.has("KeyS") || this.keys.has("KeyA") || this.keys.has("KeyD"))))
+            const swing = (this.boyState === "WALKING" || this.boyState === "ENTERING" || (this.boyState === "CARRYING" && (this.keys.has("KeyW") || this.keys.has("KeyS") || this.keys.has("KeyA") || this.keys.has("KeyD") || Math.hypot(this.joyVector.x, this.joyVector.y) > 0.12)))
                 ? Math.sin(this.walkCycle) * 0.55 : 0;
             this.leftLeg.rotation.x = swing;
             this.rightLeg.rotation.x = -swing;
@@ -1651,7 +1809,9 @@ class LibraryWebApp {
             const by = this.activeStation.topY + 2;
             const bz = this.activeStation.z;
             const dirX = sign < 0 ? 1 : -1;
-            this.camera.position.lerp(new THREE.Vector3(bx - dirX * 19, by + this.bookFocusDist * 0.88, bz), Math.min(1, dt * 8));
+            const portraitScale = this.camera.aspect < 1.0 ? 1.0 / Math.max(0.50, this.camera.aspect * 1.12) : 1.0;
+            const dist = this.bookFocusDist * portraitScale;
+            this.camera.position.lerp(new THREE.Vector3(bx - dirX * (19 * portraitScale), by + dist * 0.88, bz), Math.min(1, dt * 8));
             this.camera.lookAt(bx, by, bz);
         } else if (this.cameraMode === "FOLLOW_TARGET") {
             const lx = this.boy.position.x, ly = 118, lz = this.boy.position.z;

@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#121622" />
     <title>AR Library Explorer &amp; Reading Companion — 3D Web</title>
     <link rel="stylesheet" href="web/style.css" />
     <script type="importmap">
@@ -18,11 +19,32 @@
 
     <!-- Top-Left HUD -->
     <div id="hud-panel" class="glass-card">
-        <div class="hud-title">AR Library Explorer &amp; Reading Companion</div>
+        <div class="hud-top-row">
+            <div class="hud-title">AR Library Explorer</div>
+            <div class="hud-quick-toggles">
+                <button id="btn-hud-touch" class="btn-mini" title="Toggle On-Screen Controls">Touch UI</button>
+                <button id="btn-hud-theme" class="btn-mini" title="Toggle Day / Night">Day/Night</button>
+                <button id="btn-hud-cam" class="btn-mini" title="Switch Camera">Cam</button>
+                <button id="btn-hud-menu" class="btn-mini" title="Pause Menu">Menu</button>
+            </div>
+        </div>
         <div id="hud-status" class="hud-status">Loading 3D Library...</div>
         <div id="hud-telemetry" class="hud-telemetry">Initializing...</div>
         <div class="hud-controls">
-            WASD Move &bull; Drag Orbit &bull; Click/E Select or Sit &bull; SPACE Pick/Open &bull; Drag Page Corner Swipe &bull; V Cam &bull; L Day/Night &bull; ESC Menu
+            WASD / Stick Move &bull; Drag Orbit &bull; Pinch/Scroll Zoom &bull; Tap/E Select or Sit &bull; SPACE Pick/Open &bull; Drag Page Corner Swipe
+        </div>
+    </div>
+
+    <!-- Mobile / Touch On-Screen Controls -->
+    <div id="touch-controls" class="hidden">
+        <div id="joystick-zone" class="joystick-zone">
+            <div id="joystick-base" class="joystick-base">
+                <div id="joystick-knob" class="joystick-knob"></div>
+            </div>
+        </div>
+        <div class="touch-actions">
+            <button id="btn-touch-interact" class="btn btn-blue touch-action-btn">Sit / Select (E)</button>
+            <button id="btn-touch-pickup" class="btn btn-gold touch-action-btn">Pick / Open</button>
         </div>
     </div>
 
@@ -63,7 +85,7 @@
             <select id="select-bookmark" title="Jump to Bookmark"></select>
             <span class="spacer"></span>
             <button id="btn-open-settings" class="btn btn-slate">Settings</button>
-            <button id="btn-stand-up" class="btn btn-danger">Stand Up (E)</button>
+            <button id="btn-stand-up" class="btn btn-danger">Stand Up</button>
         </div>
     </div>
 
@@ -78,6 +100,7 @@
             </div>
         </div>
         <button id="btn-toggle-theme" class="btn btn-blue full-width">Reading Mode: Day</button>
+        <button id="btn-toggle-quality" class="btn btn-slate full-width">Graphics: Auto</button>
         <div class="settings-footer">
             <button id="btn-close-settings" class="btn btn-muted">Done</button>
         </div>
@@ -87,7 +110,7 @@
     <div id="main-menu" class="menu-backdrop">
         <div class="glass-card menu-card">
             <h1 id="menu-title">AR Library Explorer &amp; Reading Companion</h1>
-            <p class="menu-subtitle">Interactive 3D Library &amp; Page-Turning Reader (WebGL Edition)</p>
+            <p class="menu-subtitle">Interactive 3D Library &amp; Page-Turning Reader (All Devices)</p>
             <p id="menu-resume-info" class="menu-resume-info">Select any book from the 9 bookshelves to begin reading.</p>
             <button id="btn-enter-library" class="btn btn-green full-width">Enter Library</button>
             <button id="btn-resume-last" class="btn btn-blue full-width" disabled>Resume Last Book</button>
